@@ -75,7 +75,7 @@ def _brief_failure(call) -> str:
     return "\n".join(parts)
 
 
-@pytest.hookimpl(tryfirst=True, hookwrapper=True)
+@pytest.hookimpl(trylast=True, hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     """断言失败时：截图落盘 + 附简洁中文原因 + 精简报告 traceback。"""
     outcome = yield
@@ -85,6 +85,13 @@ def pytest_runtest_makereport(item, call):
     brief = _brief_failure(call)
     # 把 Allure 报告里的长堆栈替换成简洁原因
     report.longrepr = brief
+    # Allure 的 message 取自 call.excinfo.exconly()，给本次失败的 excinfo
+    # 实例打补丁，让报告里也只显示简洁原因（不影响异常类本身）。
+    if call.excinfo is not None:
+        try:
+            call.excinfo.exconly = lambda *a, **k: brief
+        except Exception:
+            pass
     try:
         allure.attach(brief, name="失败原因（简洁版）", attachment_type=allure.attachment_type.TEXT)
     except Exception:
