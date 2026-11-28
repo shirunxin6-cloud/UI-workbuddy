@@ -15,11 +15,7 @@ pytestmark = pytest.mark.skipif(
 
 @pytest.fixture
 def cart(page) -> CartPage:
-    """登录并清空购物车，保证每条用例从空车开始。"""
-    login = LoginPage(page)
-    login.open()
-    login.login(LOGIN_USER, LOGIN_PASS)
-    login.expect_logged_in()
+    """复用会话登录态，只清空购物车，保证每条用例从空车开始。"""
     cart = CartPage(page)
     cart.clear()
     return cart
@@ -32,8 +28,8 @@ def cart(page) -> CartPage:
 def test_add_product_to_cart(cart: CartPage) -> None:
     with allure.step("从首页进入商品详情并加购"):
         cart.add_product()
-    with allure.step("校验购物车角标为 1"):
-        assert "1" in cart.cart_link_text(), cart.cart_link_text()
+    with allure.step("校验购物车角标为 1（1 秒窗口内轮询）"):
+        expect(cart.page.locator('a[href="/pc/shop_cart"]').first).to_contain_text("1")
     with allure.step("进入购物车校验商品与数量"):
         cart.open()
         expect(cart.page.get_by_text(PRODUCT_NAME, exact=True)).to_be_visible()
@@ -153,11 +149,11 @@ def test_empty_cart_tip(cart: CartPage) -> None:
 @allure.story("功能-列表")
 @allure.title("TC_CART_FUNC_005 未登录访问购物车跳转登录页")
 @allure.severity(allure.severity_level.NORMAL)
-def test_unlogged_visit_cart_redirects_login(page) -> None:
+def test_unlogged_visit_cart_redirects_login(guest_page) -> None:
     with allure.step("不登录直接访问购物车地址"):
-        page.goto(CART_URL, wait_until="domcontentloaded")
-        page.wait_for_timeout(1200)
+        guest_page.goto(CART_URL, wait_until="domcontentloaded")
+        guest_page.wait_for_timeout(1200)
     with allure.step("校验跳转到登录页"):
-        expect(page).to_have_url(
+        expect(guest_page).to_have_url(
             __import__("re").compile(r"/pc/account/login"), timeout=10000
         )

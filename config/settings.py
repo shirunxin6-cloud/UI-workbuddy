@@ -17,7 +17,11 @@ HEADLESS = os.getenv("UI_HEADLESS", "0") != "0"
 BROWSER_CHANNEL = os.getenv("UI_BROWSER_CHANNEL", "chrome")
 VIEWPORT = {"width": 1440, "height": 900}
 DEFAULT_TIMEOUT_MS = int(os.getenv("UI_TIMEOUT_MS", "10000"))
+# 断言等待窗口：默认 1 秒。错误弹窗通常只显示 2-3 秒，
+# 短超时能让断言快速失败并在弹窗仍在时立即截图。
+ASSERT_TIMEOUT_MS = int(os.getenv("UI_ASSERT_TIMEOUT_MS", "1000"))
 NAV_TIMEOUT_MS = int(os.getenv("UI_NAV_TIMEOUT_MS", "60000"))
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPORTS_DIR = os.path.join(ROOT, "reports")
+VIDEOS_DIR = os.path.join(REPORTS_DIR, "videos")
