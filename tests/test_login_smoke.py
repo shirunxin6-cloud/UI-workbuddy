@@ -16,6 +16,8 @@ pytestmark = pytest.mark.skipif(
 @allure.story("登录页加载")
 @allure.title("TC_LOGIN_000 登录页可正常打开")
 @allure.severity(allure.severity_level.CRITICAL)
+@pytest.mark.smoke
+@pytest.mark.login
 def test_login_page_loads(guest_page) -> None:
     with allure.step("打开登录页"):
         login = LoginPage(guest_page)
@@ -34,6 +36,8 @@ def test_login_page_loads(guest_page) -> None:
 @allure.story("登录方式切换")
 @allure.title("TC_LOGIN_001 切换到账号密码登录后表单可见")
 @allure.severity(allure.severity_level.NORMAL)
+@pytest.mark.smoke
+@pytest.mark.login
 def test_switch_to_password_tab(guest_page) -> None:
     with allure.step("打开登录页并确认默认验证码登录"):
         login = LoginPage(guest_page)
@@ -52,6 +56,8 @@ def test_switch_to_password_tab(guest_page) -> None:
 @allure.story("账号密码登录")
 @allure.title("TC_LOGIN_002 正确账号密码登录成功")
 @allure.severity(allure.severity_level.BLOCKER)
+@pytest.mark.smoke
+@pytest.mark.login
 @pytest.mark.skipif(
     not (LOGIN_USER and LOGIN_PASS),
     reason="未提供业务登录账号密码，跳过登录成功用例",
@@ -60,11 +66,7 @@ def test_login_with_valid_credentials(guest_page) -> None:
     with allure.step("打开登录页"):
         login = LoginPage(guest_page)
         login.open()
-    with allure.step("切换到账号密码登录并填写账号密码"):
-        login.switch_to_password_tab()
-        login.username_input.fill(LOGIN_USER)
-        login.password_input.fill(LOGIN_PASS)
-    with allure.step("点击立即登录"):
-        login.login_button.click()
+    with allure.step("切换到账号密码登录并登录"):
+        login.login(LOGIN_USER, LOGIN_PASS)
     with allure.step("校验跳转到商城首页且用户区域可见"):
         login.expect_logged_in()

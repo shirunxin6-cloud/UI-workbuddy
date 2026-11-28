@@ -1,5 +1,29 @@
-"""全局配置：所有敏感信息从环境变量读取，不写入脚本。"""
+"""全局配置：所有敏感信息从环境变量读取，不写入脚本。
+
+.env 会在本模块导入时自动加载（只填充未设置的环境变量，不覆盖外部注入），
+因此无论用 run.sh 还是直接 pytest，都无需手动 source .env。
+"""
 import os
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _load_dotenv(path: str) -> None:
+    """轻量读取 .env：跳过注释/空行，已存在的环境变量优先。"""
+    if not os.path.isfile(path):
+        return
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            key, value = key.strip(), value.strip().strip('"').strip("'")
+            if key and key not in os.environ:
+                os.environ[key] = value
+
+
+_load_dotenv(os.path.join(ROOT, ".env"))
 
 BASE_URL = os.getenv("UI_BASE_URL", "https://mall.deyunce.com/pc/account/login").rstrip("/")
 ORIGIN = os.getenv("UI_ORIGIN", "https://mall.deyunce.com")
@@ -25,6 +49,11 @@ NAV_TIMEOUT_MS = int(os.getenv("UI_NAV_TIMEOUT_MS", "60000"))
 # 0 表示不加延迟；正常用户点击建议 150-400ms。
 SLOW_MO_MS = int(os.getenv("UI_SLOW_MO_MS", "250"))
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPORTS_DIR = os.path.join(ROOT, "reports")
 VIDEOS_DIR = os.path.join(REPORTS_DIR, "videos")
+SCREENSHOT_DIR = os.path.join(REPORTS_DIR, "screenshots")
+ALLURE_RESULTS_DIR = os.path.join(REPORTS_DIR, "allure-results")
+ALLURE_REPORT_DIR = os.path.join(REPORTS_DIR, "allure-report")
+
+for _d in (REPORTS_DIR, VIDEOS_DIR, SCREENSHOT_DIR):
+    os.makedirs(_d, exist_ok=True)

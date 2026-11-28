@@ -3,10 +3,8 @@
 .venv/
 venv/
 
-# 测试产物与报告
+# 测试产物与报告（reports/ 已覆盖其下所有子目录）
 reports/
-allure-results/
-allure-report/
 test-results/
 playwright-report/
 *.zip
@@ -16,8 +14,11 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .mypy_cache/
+.coverage
+htmlcov/
 
-# 编辑器与系统文件
+# 日志与编辑器系统文件
+*.log
 .idea/
 .vscode/
 .DS_Store
