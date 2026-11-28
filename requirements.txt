@@ -1,0 +1,5 @@
+# 安装命令（本机默认清华源缺少 playwright，使用阿里云镜像）：
+# ..\.venv\Scripts\python.exe -m pip install -i https://mirrors.aliyun.com/pypi/simple -r requirements.txt
+playwright==1.65.2
+pytest-playwright
+allure-pytest
