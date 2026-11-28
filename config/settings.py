@@ -21,6 +21,9 @@ DEFAULT_TIMEOUT_MS = int(os.getenv("UI_TIMEOUT_MS", "10000"))
 # 短超时能让断言快速失败并在弹窗仍在时立即截图。
 ASSERT_TIMEOUT_MS = int(os.getenv("UI_ASSERT_TIMEOUT_MS", "1000"))
 NAV_TIMEOUT_MS = int(os.getenv("UI_NAV_TIMEOUT_MS", "60000"))
+# 模拟真人操作节奏：每个 Playwright 操作后注入的延迟（毫秒）。
+# 0 表示不加延迟；正常用户点击建议 150-400ms。
+SLOW_MO_MS = int(os.getenv("UI_SLOW_MO_MS", "250"))
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPORTS_DIR = os.path.join(ROOT, "reports")

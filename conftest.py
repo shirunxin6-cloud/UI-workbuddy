@@ -16,6 +16,7 @@ from config.settings import (
     LOGIN_PASS,
     LOGIN_USER,
     REPORTS_DIR,
+    SLOW_MO_MS,
     VIDEOS_DIR,
     VIEWPORT,
 )
@@ -35,13 +36,59 @@ def _safe_name(item) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]", "_", item.name)
 
 
+def _brief_failure(call) -> str:
+    """把冗长的断言堆栈提炼成 3 行以内、能直接看懂的中文原因。"""
+    if call.excinfo is None or call.excinfo.value is None:
+        return "用例执行异常"
+    exc = call.excinfo.value
+    msg = str(exc)
+    first = msg.splitlines()[0].strip() if msg.splitlines() else "断言失败"
+
+    # 归类常见断言失败
+    rules = [
+        ("expected to be visible", "预期元素可见，实际未出现"),
+        ("expected to have text", "页面文本与预期不一致"),
+        ("expected to contain text", "页面未包含预期文本"),
+        ("expected to have value", "输入框的值与预期不一致"),
+        ("expected to have URL", "页面跳转地址与预期不一致"),
+        ("expected to have title", "页面标题与预期不一致"),
+        ("AssertionError", "断言未通过"),
+        ("TimeoutError", "操作超时"),
+    ]
+    reason = next((zh for en, zh in rules if en in first), first[:60])
+
+    # 提取实际值（Playwright 会把真实内容写在 Actual value / Received 行）
+    actual = ""
+    for line in msg.splitlines():
+        if "Actual value:" in line or "Received:" in line:
+            actual = line.split(":", 1)[-1].strip()[:60]
+            break
+
+    parts = [f"失败原因：{reason}"]
+    if actual:
+        parts.append(f"实际：{actual}")
+    # 页面上的错误弹窗是最有价值的线索，单独拎出来
+    for popup in ("参数错误", "密码错误", "验证码错误", "系统繁忙", "操作失败"):
+        if popup in msg:
+            parts.append(f"页面弹窗：{popup}")
+            break
+    return "\n".join(parts)
+
+
 @pytest.hookimpl(tryfirst=True, hookwrapper=True)
 def pytest_runtest_makereport(item, call):
-    """断言失败时立刻把当前页面截图落盘（重试的每次失败各留一张）。"""
+    """断言失败时：截图落盘 + 附简洁中文原因 + 精简报告 traceback。"""
     outcome = yield
     report = outcome.get_result()
     if report.when != "call" or not report.failed:
         return
+    brief = _brief_failure(call)
+    # 把 Allure 报告里的长堆栈替换成简洁原因
+    report.longrepr = brief
+    try:
+        allure.attach(brief, name="失败原因（简洁版）", attachment_type=allure.attachment_type.TEXT)
+    except Exception:
+        pass
     page = item.funcargs.get("page") or item.funcargs.get("guest_page")
     if page is None:
         return
@@ -60,7 +107,7 @@ def pw():
 @pytest.fixture(scope="session")
 def browser(pw):
     """整个会话只启动一个浏览器。"""
-    kwargs = {"headless": HEADLESS}
+    kwargs = {"headless": HEADLESS, "slow_mo": SLOW_MO_MS}
     if BROWSER_CHANNEL and BROWSER_CHANNEL != "bundled":
         kwargs["channel"] = BROWSER_CHANNEL
     browser = pw.chromium.launch(**kwargs)
