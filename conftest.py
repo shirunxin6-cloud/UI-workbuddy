@@ -1,5 +1,6 @@
 """pytest 全局夹具：浏览器、上下文、页面，以及 Allure 截图附件。"""
 import os
+import re
 
 import allure
 import pytest
@@ -16,7 +17,27 @@ from config.settings import (
 )
 
 os.makedirs(REPORTS_DIR, exist_ok=True)
+SCREENSHOT_DIR = os.path.join(REPORTS_DIR, "screenshots")
+os.makedirs(SCREENSHOT_DIR, exist_ok=True)
 expect.set_options(timeout=DEFAULT_TIMEOUT_MS)
+
+
+@pytest.hookimpl(tryfirst=True, hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    """用例失败时把当前页面截图落盘，便于人工查看（重试也会各留一张）。"""
+    outcome = yield
+    report = outcome.get_result()
+    if report.when != "call" or not report.failed:
+        return
+    page = item.funcargs.get("page")
+    if page is None:
+        return
+    safe_name = re.sub(r"[^A-Za-z0-9_.-]", "_", item.name)
+    shot_path = os.path.join(SCREENSHOT_DIR, f"{safe_name}.png")
+    try:
+        page.screenshot(path=shot_path, full_page=True)
+    except Exception:
+        pass
 
 
 @pytest.fixture(scope="session")
@@ -51,7 +72,7 @@ def context(browser):
 
 
 @pytest.fixture
-def page(context):
+def page(context, request):
     page = context.new_page()
     yield page
     try:

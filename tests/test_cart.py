@@ -110,7 +110,6 @@ def test_minus_at_one(cart: CartPage) -> None:
 @allure.story("功能-列表")
 @allure.title("TC_CART_FUNC_002 全选与取消全选更新已选数量和总价")
 @allure.severity(allure.severity_level.NORMAL)
-@pytest.mark.xfail(strict=True, reason="站点缺陷：切换全选触发“参数错误”，已选数量不更新")
 def test_select_all_toggle(cart: CartPage) -> None:
     with allure.step("加购一件商品并进入购物车"):
         cart.add_product()
@@ -128,7 +127,6 @@ def test_select_all_toggle(cart: CartPage) -> None:
 @allure.story("功能-列表")
 @allure.title("TC_CART_FUNC_003 取消商品勾选时全选被取消")
 @allure.severity(allure.severity_level.NORMAL)
-@pytest.mark.xfail(strict=True, reason="站点缺陷：取消勾选触发“参数错误”，已选数量与全选状态不更新")
 def test_uncheck_item_unchecks_all(cart: CartPage) -> None:
     with allure.step("加购一件商品并进入购物车"):
         cart.add_product()
