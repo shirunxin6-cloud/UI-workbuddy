@@ -4,10 +4,25 @@
 业务页面：默认“验证码登录”，需切到“账号密码登录”Tab。
 """
 import re
+from contextlib import contextmanager
 
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Error, Page, expect
 
-from config.settings import BASE_URL, DEFAULT_TIMEOUT_MS, NAV_TIMEOUT_MS, ORIGIN
+from config.settings import BASE_URL, DEFAULT_TIMEOUT_MS, NAV_TIMEOUT_MS, ORIGIN, LOGIN_PASS
+
+
+@contextmanager
+def _login_diagnostics(password: str):
+    """在异常离开登录步骤前去掉可能含有表单值的快照和密码填充记录。"""
+    try:
+        yield
+    except (AssertionError, Error) as error:
+        message = str(error).partition("Aria snapshot:")[0].rstrip()
+        if password:
+            message = message.replace(password, "***")
+        if message == str(error):
+            raise
+        raise type(error)(message) from None
 
 
 class LoginPage:
@@ -37,15 +52,18 @@ class LoginPage:
 
     def login(self, username: str, password: str) -> None:
         self.switch_to_password_tab()
-        self.username_input.fill(username)
-        self.password_input.fill(password)
-        self.login_button.click()
+        with _login_diagnostics(password):
+            self.username_input.fill(username)
+            self.password_input.fill(password)
+            self.login_button.click()
 
     def expect_login_error(self, text: str = "密码错误") -> None:
         expect(self.page.locator("body")).to_contain_text(text)
 
     def expect_logged_in(self) -> None:
-        expect(self.page).to_have_url(
-            re.compile(re.escape(ORIGIN) + r"/pc/?$"), timeout=DEFAULT_TIMEOUT_MS
-        )
-        expect(self.page.locator("body")).to_contain_text("优惠券")
+        with _login_diagnostics(LOGIN_PASS):
+            expect(self.page).to_have_url(
+                re.compile(r"^" + re.escape(ORIGIN) + r"/pc/?(?:[?#].*)?$"),
+                timeout=DEFAULT_TIMEOUT_MS,
+            )
+            expect(self.page.locator("body")).to_contain_text("优惠券")

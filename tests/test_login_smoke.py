@@ -3,13 +3,8 @@ import allure
 import pytest
 from playwright.sync_api import expect
 
-from config.settings import BASIC_AUTH_USER, LOGIN_PASS, LOGIN_USER
+from config.settings import LOGIN_PASS, LOGIN_USER
 from pages.login_page import LoginPage
-
-pytestmark = pytest.mark.skipif(
-    not BASIC_AUTH_USER,
-    reason="未配置站点 Basic Auth，跳过真实站点用例",
-)
 
 
 @allure.feature("购物中心-登录")
@@ -58,10 +53,7 @@ def test_switch_to_password_tab(guest_page) -> None:
 @allure.severity(allure.severity_level.BLOCKER)
 @pytest.mark.smoke
 @pytest.mark.login
-@pytest.mark.skipif(
-    not (LOGIN_USER and LOGIN_PASS),
-    reason="未提供业务登录账号密码，跳过登录成功用例",
-)
+@pytest.mark.needs_login
 def test_login_with_valid_credentials(guest_page) -> None:
     with allure.step("打开登录页"):
         login = LoginPage(guest_page)

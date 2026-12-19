@@ -1,14 +1,13 @@
 # UI 自动化框架（Playwright + pytest + Allure）
 
-针对 `https://mall.deyunce.com/pc/` 的端到端 UI 自动化测试框架。对话给出用例即可转成 pytest 脚本、真实执行、生成带截图/录屏的 Allure 报告，并推送到 Gitee。
+针对 `https://mall.deyunce.com/pc/` 的端到端 UI 自动化测试框架，覆盖登录与购物车。使用 Page Object 组织操作和断言，支持通过命令行运行并生成 Allure 报告。
 
-## 核心特性
+## 运行约定
 
-- **单浏览器 + 单登录态**：整个会话只启动一个浏览器、只登录一次，每条用例仅新建 page，快且隔离。
-- **失败快速取证**：断言只等 1 秒（可配），失败瞬间截图；全局重试 2 次，3 次不符即判失败。
-- **简洁中文归因**：报告里失败原因统一为 3 行（原因 / 实际 / 页面弹窗），不再刷屏堆栈。
-- **完整证据链**：每条用例自动附带结束截图、失败现场截图、操作录屏（webm），直接在 Allure 报告播放。
-- **真人操作节奏**：默认每个操作注入 250ms 延迟，避免机器式连点。
+- **浏览器与登录态**　已登录用例复用一次业务登录，游客用例分别创建独立浏览器上下文。
+- **购物车保护**　建议使用专用测试账号。默认要求初始购物车为空，结束时只尝试回收本用例从空车加入的指定测试商品。发现其他商品、行数异常或无法确认商品行时停止清理。
+- **故障证据**　失败时保留错误和调用记录，并附中文摘要与截图，登录和加购等准备阶段也会取证。登录异常去除表单快照，截图遮盖密码输入框。录屏可全部保留、仅保留失败或关闭。报告仍可能包含页面上的个人信息，请限制访问。
+- **重试与等待**　只重试超时和部分临时网络错误。操作默认不加人为延迟，调试时可设置 `UI_SLOW_MO_MS=250`。
 
 ## 环境准备
 
@@ -18,12 +17,15 @@
 
 ```bash
 python -m venv .venv
-# Windows: .venv\Scripts\python.exe -m pip install -r requirements.txt
-# 国内可用镜像：-i https://mirrors.aliyun.com/pypi/simple
-playwright install ffmpeg   # 录屏必需，仅需一次
+# Windows PowerShell 激活环境。macOS/Linux 请执行 source .venv/bin/activate
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m playwright install ffmpeg   # 关闭录屏时可省略
 ```
 
 4. 复制 `.env.example` 为 `.env` 并填写凭证。框架会**自动加载** `.env`，无需 source/export；外部已设置的环境变量优先级更高。
+
+如果要清理上次运行遗留的指定商品，请确认是专用账号，并将 `UI_CART_TEST_ACCOUNT` 明确设为与 `UI_LOGIN_USER` 相同的账号名。最多允许清理 20 行，超出上限时不会开始删除。即使启用清理，也请勿与手工操作或其他任务共用同一账号。
 
 ## 一键运行（推荐）
 
@@ -49,9 +51,9 @@ allure generate reports/allure-results -o reports/allure-report --clean
 
 1. 在 `tests/` 下建 `test_模块.py`，或追加到已有文件。
 2. 用 `@allure.feature/story/title/severity` 注解，`title` 里写用例编号（如 `TC_CART_001 xxx`）。
-3. 选择 fixture：需登录用 `cart` / `page`，未登录用 `guest_page`；无需账号的用例不要打 `@needs_login`。
+3. 选择夹具。`cart`、`cart_with_item` 和 `page` 自动检查业务账号。使用 `guest_page` 时仅需 Basic Auth，若要验证登录成功，另加 `@pytest.mark.needs_login`。
 4. 在 `pages/` 的 Page Object 里补语义方法（不要在用例里写裸 `locator`/`cart.page.xxx`）。
-5. 跑 `python cli.py run <marker>` 验证，提交推送 Gitee。
+5. 跑 `python cli.py run <marker>` 验证。
 
 用例模板见 `tests/_template_test.py`。可用的 Page Object 方法见下方"语义方法速查"。
 
@@ -61,7 +63,7 @@ allure generate reports/allure-results -o reports/allure-report --clean
 `open()` / `clear()` / `add_product()` / `add_and_open()` / `increase_qty()` / `decrease_qty()` /
 `toggle_select_all()` / `toggle_item_checkbox()` / `delete_row_item()` / `delete_selected_confirm()` /
 `cancel_delete()` / `expect_empty()` / `expect_qty(n)` / `expect_total("3")` / `expect_badge(1)` /
-`expect_selected_count(n)` / `expect_select_all_unchecked()` / `expect_columns(...)`
+`expect_product()` / `expect_shopping_button()` / `expect_selected_count(n)` / `expect_select_all_unchecked()` / `expect_columns(...)`
 
 `LoginPage`（`pages/login_page.py`）：
 `open()` / `login(user, pass)` / `switch_to_password_tab()` / `expect_logged_in()` / `expect_login_error(text)`
@@ -74,13 +76,24 @@ allure generate reports/allure-results -o reports/allure-report --clean
 | `UI_ORIGIN` | 站点根地址 | `https://mall.deyunce.com` |
 | `UI_BASIC_AUTH_USER/PASS` | nginx Basic Auth（必须，否则 401） | 空 |
 | `UI_LOGIN_USER/PASS` | 商城业务账号（购物车用例必须） | 空 |
+| `UI_CART_TEST_ACCOUNT` | 允许清理遗留测试商品的专用账号，留空保护已有商品 | 空 |
+| `UI_CART_TOTAL_SELECTOR` | 可选的结算总金额定位器，必须唯一且包含货币符号，默认识别合计标签和金额 | 空 |
+| `UI_VIDEO_MODE` | `always` / `retain-on-failure` / `off` | `always` |
 | `UI_BROWSER_CHANNEL` | `chrome`/`msedge`/`bundled` | `chrome` |
 | `UI_HEADLESS` | `0` 有头，`1` 无头 | `0` |
 | `UI_ASSERT_TIMEOUT_MS` | 断言等待窗口 | `1000` |
-| `UI_SLOW_MO_MS` | 每个操作延迟，0 为取消 | `250` |
+| `UI_SLOW_MO_MS` | 每个操作延迟，0 为取消 | `0` |
 | `UI_TIMEOUT_MS` / `UI_NAV_TIMEOUT_MS` | 操作 / 导航超时 | `10000` / `60000` |
 
-> 未配置账号时相关用例会**跳过**（不算通过）。凭证只在本地 `.env`，已 `.gitignore` 排除，切勿提交。
+Basic Auth 缺少任一项会跳过所有商城用例。只缺业务账号时，游客页面等无需登录的用例仍可运行。本地保留 pytest 的跳过行为。设置 `CI=true` 时，选中用例全部跳过会返回退出码 5，`--collect-only` 不受影响。凭证仅放本地 `.env` 或环境变量中，请勿提交。
+
+## 离线回归
+
+```bash
+python -m pytest -o addopts= qa -q
+```
+
+在仓库根目录运行，需安装依赖和对应浏览器。使用离线 HTML 和模拟对象验证金额、角标、清车边界、取证和命令行，无需商城账号或 FFmpeg。用 `-o addopts=` 避免清理现有的 Allure 结果。默认的商城测试不会收集 `qa/`。
 
 ## 目录结构
 
@@ -88,6 +101,8 @@ allure generate reports/allure-results -o reports/allure-report --clean
 ui-automation/
 ├── cli.py                 # 统一入口（run/report/clean/doctor）
 ├── conftest.py            # 全局夹具与证据收集钩子
+├── core/evidence.py       # 截图、摘要和录屏
+├── qa/                    # 离线框架回归
 ├── pytest.ini             # pytest 与 Allure 配置
 ├── config/settings.py     # 环境变量集中配置（自动加载 .env）
 ├── pages/                 # Page Object（语义方法，隔离 DOM）
@@ -102,14 +117,14 @@ ui-automation/
 
 ## 常见问题
 
-- **报告里看不到截图/录屏**：确认用 `cli.py run` 而非直接拼命令；报告入口是 `reports/allure-report/index.html`（不是 `allure-results`）。
+- **报告里看不到截图/录屏**：确认用例未跳过，检查 `UI_VIDEO_MODE`，登录准备失败时查看 Allure 的前置夹具附件。
 - **全部用例被跳过**：`.env` 未配置 Basic Auth 或业务账号；用 `python cli.py doctor` 自查。
-- **录屏报 ffmpeg 缺失**：执行一次 `playwright install ffmpeg`。
-- **页面改版定位器失效**：跑 `python tools/probe_cart.py` 等探针，看 INPUTS/BUTTONS 段，回填对应 Page Object。
+- **录屏报 ffmpeg 缺失**：执行 `python -m playwright install ffmpeg`，或设置 `UI_VIDEO_MODE=off`。
+- **页面改版定位器失效**：跑 `python -m tools.probe_cart` 等探针，看 INPUTS/BUTTONS 段，回填对应 Page Object。
 - **多用户并行**：当前购物车用例共用同一业务账号且靠 UI 清车，**不支持并行**（勿用 pytest-xdist）。
 
 ## 约定与限制
 
-- 同一条用例最多执行 3 次（首次 + 2 次重试），仅重试失败用例。
+- 超时、连接重置、连接超时和网络切换最多重试 2 次。普通断言失败不重试。
 - 断言 1 秒窗口是为了捕捉瞬时错误弹窗；慢环境可调大 `UI_ASSERT_TIMEOUT_MS`。
 - `reports/` 为本地产物，不入 Git；历史趋势需 CI 单独归档。
